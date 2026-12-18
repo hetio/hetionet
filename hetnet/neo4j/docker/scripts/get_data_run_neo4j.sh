@@ -11,8 +11,11 @@ fi
 if [ "${1:-}" = --bootstrap ]; then
     sh /get_data.sh
 fi
-if [ ! -s /data/databases/graph.db/neostore ] || [ ! -s /data/guides/hetionet.html ]; then
-    echo "Expected the prepared Hetionet graph and guides in /data. See docker/README.md." >&2
+if [ ! -s /data/databases/graph.db/neostore ]; then
+    echo "Expected the prepared Hetionet graph in /data. See docker/README.md." >&2
     exit 1
+fi
+if [ ! -s /data/guides/hetionet.html ]; then
+    echo "Warning: the Hetionet Browser guide is missing. Starting the graph without it." >&2
 fi
 exec /docker-entrypoint.sh neo4j

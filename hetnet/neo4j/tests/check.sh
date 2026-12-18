@@ -27,6 +27,15 @@ printf 'existing store\n' > "$work/data/databases/graph.db/neostore"
 if bootstrap 2>/dev/null; then exit 1; fi
 grep -qx 'existing store' "$work/data/databases/graph.db/neostore"
 
+# A prepared graph can serve Bolt even without the optional Browser guide.
+sed -e "s|/data/|$work/data/|g" -e 's|exec /docker-entrypoint.sh neo4j|echo started|' \
+    docker/scripts/get_data_run_neo4j.sh > "$work/start.sh"
+mv "$work/data/guides" "$work/saved-guides"
+HETIONET_REQUIRE_TLS=0 sh "$work/start.sh" 2>"$work/warnings" | grep -qx started
+grep -q 'guide is missing' "$work/warnings"
+mv "$work/data/databases" "$work/saved-databases"
+if HETIONET_REQUIRE_TLS=0 sh "$work/start.sh" 2>/dev/null; then exit 1; fi
+
 export PATH="$work/bin:$PATH" CALLS="$work/docker.log"
 cat > "$work/bin/docker" <<'MOCK'
 #!/bin/sh
@@ -89,7 +98,7 @@ RENEWED_LINEAGE="$work/lineage" RUNNING_ID=fixture bash "$work/hook.sh"
 grep -Fxq restart "$CALLS"
 grep -Fxq fixture "$CALLS"
 
-for setting in dbms.read_only=true dbms.allow_upgrade=false dbms.logs.query.enabled=false \
+for setting in dbms.read_only=true dbms.transaction.timeout=120s dbms.allow_upgrade=false dbms.logs.query.enabled=false \
     dbms.logs.query.parameter_logging_enabled=false dbms.security.allow_csv_import_from_file_urls=false \
     browser.remote_content_hostname_whitelist=neo4j.het.io; do
     grep -Fxq "$setting" docker/files/neo4j.conf
