@@ -1,8 +1,4 @@
 #!/bin/bash
-#
-# Stop and remove the Docker hetionet-container.
-
-if [ `docker ps --all --quiet --filter name=hetionet-container` ]; then
-    echo -n "Deleting "
-    docker rm hetionet-container --force
-fi
+# Stop gracefully and retain the container for rollback.
+set -euo pipefail
+docker stop --time 120 hetionet-container

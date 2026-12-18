@@ -223,7 +223,7 @@ link:https://neo4j.het.io[*neo4j.het.io*] is hosted on link:https://www.digitalo
 
 == Querying Hetionet from Python
 
-We allow users to programmatically query Hetionet. Our Neo4j instance supports HTTP(S) and Bolt connections. The code below shows how to query Hetionet from Python using the official `neo4j` driver and the `py2neo` community driver.
+We allow users to programmatically query Hetionet. Our Neo4j instance supports HTTPS and Bolt connections. The code below shows how to query Hetionet from Python using the official `neo4j` driver and the `py2neo` community driver.
 
 [source,python]
 ----
@@ -250,7 +250,7 @@ with driver.session() as session:
 # Uses py2neo. See http://py2neo.org/v3/
 import py2neo
 graph = py2neo.Graph("bolt://neo4j.het.io", bolt=True, secure=True,
-    http_port=80, https_port=443, bolt_port=7687)
+    https_port=443, bolt_port=7687)
 cursor = graph.run(query)
 result_df = pandas.DataFrame.from_records(cursor, columns=cursor.keys())
 ----

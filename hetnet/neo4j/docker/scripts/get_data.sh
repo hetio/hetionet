@@ -1,25 +1,27 @@
 #!/bin/sh
+# Only used for the explicit, isolated bootstrap of a fresh volume. Tests
+# supply local fixture directories instead of the container mount points.
+set -eu
+umask 027
+archives=${2:-/archives}
+guides=${3:-/guides}
+cd "${1:-/data}"
+for target in databases/graph.db guides; do
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        echo "Bootstrap requires an empty volume." >&2
+        exit 1
+    fi
+done
+stage=$(mktemp -d ./.hetionet.XXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
 
-# Exit on error
-set -o errexit
-
-cd /data
-
+tar -xzf "$archives/graph.tar.gz" -C "$stage"
+cp -R "$guides" "$stage/guides"
+mkdir "$stage/guides/rep"
+tar -xzf "$archives/guides.tar.gz" --strip-components=1 -C "$stage/guides/rep"
+test -s "$stage/graph.db/neostore"
+test -s "$stage/guides/hetionet.html"
+test -s "$stage/guides/rep/DB01156/DOID_0050742.html"
 mkdir -p databases
-if [ ! -d "databases/graph.db" ]; then
-  echo "Downloading and extracting database"
-  DB_URL="https://github.com/hetio/hetionet/raw/e319b1b50639b845a35e31fbc16afcbe9b8c2dfd/hetnet/neo4j/hetionet-v1.0.db.tar.bz2"
-  curl --silent --location $DB_URL | tar --extract --bzip2 --directory=databases
-else
-  echo "Not retrieving database as it already exists"
-fi
-
-if [ ! -d "guides" ]; then
-  echo "Downloading and extracting guides"
-  cp --recursive /guides ./
-  GUIDES_URL="https://github.com/dhimmel/het.io-rep-guides/raw/4837f3dcdcdb56b14fdc2b998c8571ae7aad6b36/guides.tar.bz2"
-  mkdir guides/rep
-  curl --silent --location $GUIDES_URL | tar --extract --bzip2 --strip-components=1 --directory=guides/rep
-else
-  echo "Not retrieving guides as they already exist"
-fi
+mv "$stage/graph.db" databases/
+mv "$stage/guides" ./

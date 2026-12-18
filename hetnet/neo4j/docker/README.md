@@ -1,42 +1,55 @@
-# Docker to host Hetionet in Neo4j at https://neo4j.het.io
+# Hetionet Browser image
 
-This Docker image hosts Hetionet in a publicly accessible Neo4j instance. The image is on [Docker hub as `dhimmel/hetionet`](https://hub.docker.com/r/dhimmel/hetionet/) and the live container is available at https://neo4j.het.io.
+This image preserves the existing Neo4j 3.5.12 Community Edition store and
+guide extension. The engine is obsolete. Treat this as a compatibility build
+and plan a separate supported-version migration before relying on it for
+long-term public service. The anonymous, read-only profile is for this
+public dataset only.
 
-The image is highly specialized for our application and setup. For example, it includes a website-specific web analytics javascript. You can learn more our [customizations here](https://doi.org/10.15363/thinklab.d216). If you are simply looking to run a local Neo4j instance with Hetionet, you may find it easier to start with the [database store](../) only rather than this Docker.
+## Build
 
-The contents of this repository are mostly included in the Docker image. However, the [`host`](host) contains files that are meant for the cloud host running the Docker virtual machine.
-
-## Building the docker
-
-Build the image using the following command:
-
-```sh
-TAG="dhimmel/hetionet:hetionet-v1.0_neo4j-3.5.12"
-docker build --tag dhimmel/hetionet:latest --tag $TAG --file Dockerfile .
-```
-
-When the image is ready, it's uploaded to Docker hub using:
+Use a recent Docker BuildKit with [Dockerfile 1.6 checksum
+support](https://docs.docker.com/reference/dockerfile/#add---checksum).
+From this directory on Linux x86-64, run these commands.
 
 ```sh
-docker push dhimmel/hetionet:latest
-docker push $TAG
+docker build --platform linux/amd64 -t hetionet:review .
+bash ../tests/check.sh
 ```
 
-## Running the docker
+The build downloads the original database and Rephetio guides at pinned
+GitHub commits. Both archives are verified with SHA-256 before decompression.
+The runtime starts without downloading code or data. Update pins only after
+reviewing the source, archive layout and checksums. The guide extension
+remains necessary for the custom guides.
 
-To run the image on a local system, (development or local usage) run the following:
+## Running locally
+
+Use a **new** volume. Budget space for the build, at least 6 GB of expanded
+data and additional room for migration. Initialization can take several
+minutes. The first command enables a one-time upgrade of the historical
+archive inside an isolated container. No ports are published.
 
 ```sh
-docker run \
-  --name=hetionet-container \
-  --rm \
-  --publish=7474:7474 \
-  --publish=7687:7687 \
-  --volume=$HOME/neo4j/hetionet-data:/data \
-  --volume=$HOME/neo4j/hetionet-logs:/logs \
-  dhimmel/hetionet
+docker volume create hetionet-review
+docker run --rm --network none --name hetionet-bootstrap \
+  --volume hetionet-review:/data \
+  --env NEO4J_dbms_allow__upgrade=true \
+  hetionet:review /get_data_run_neo4j.sh --bootstrap
 ```
 
-## Deploying the docker
+Wait for the server to finish starting. From another terminal, stop the
+bootstrap container with `docker stop --time 120 hetionet-bootstrap`.
+Then run the prepared store on loopback.
 
-From the cloud host, first pull the docker `docker pull dhimmel/hetionet` and then start the docker `sh ~/run-docker.sh`. `run-docker.sh` should be copied from [`host/run-docker.sh`](host/run-docker.sh) in this repository into $HOME on the cloud host.
+```sh
+docker run --rm --name hetionet-review \
+  --publish=127.0.0.1:7474:7474 --publish=127.0.0.1:7687:7687 \
+  --volume hetionet-review:/data hetionet:review
+```
+
+Open the local Browser at <http://localhost:7474/>. Its startup guide and
+stylesheet reference the public Hetionet site. Use a network-isolated test
+environment for offline validation. On failure, review the logs and use a
+new staging volume for another bootstrap. Never bootstrap over production
+data. For deployment, see [the host checklist](../deployment/README.md).
